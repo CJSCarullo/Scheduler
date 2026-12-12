@@ -1,0 +1,424 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedOwner() {
+      return isVerified()
+        && request.auth.token.email == 'charlesjoshuacarullo2007@gmail.com';
+    }
+
+    function isOwner(ownerId) {
+      return isBootstrappedOwner() && request.auth.uid == ownerId;
+    }
+
+    function isActiveEmployeeOf(ownerId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/employeeLinks/$(request.auth.uid))
+        && get(/databases/$(database)/documents/employeeLinks/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/employeeLinks/$(request.auth.uid)).data.workspaceOwnerId == ownerId;
+    }
+
+    function canAccessWorkspace(ownerId) {
+      return isOwner(ownerId) || isActiveEmployeeOf(ownerId);
+    }
+
+    function canWriteWorkspace(ownerId) {
+      return isOwner(ownerId) || isActiveEmployeeOf(ownerId);
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function ownsProjectIfPresent(projectId, ownerId) {
+      return projectId == "" || (
+        isValidId(projectId) &&
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == ownerId
+      );
+    }
+
+    function ownsTaskIfPresent(taskId, ownerId) {
+      return taskId == "" || (
+        isValidId(taskId) &&
+        exists(/databases/$(database)/documents/tasks/$(taskId)) &&
+        get(/databases/$(database)/documents/tasks/$(taskId)).data.ownerId == ownerId
+      );
+    }
+
+    function ownsPersonIfPresent(personId, ownerId) {
+      return personId == "" || (
+        isValidId(personId) &&
+        exists(/databases/$(database)/documents/people/$(personId)) &&
+        get(/databases/$(database)/documents/people/$(personId)).data.ownerId == ownerId
+      );
+    }
+
+    // --- Validation Blueprints (Static validation only, no DB reads) ---
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'billable', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'color', 'client', 'billable', 'hourlyRate', 'archived', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20 && data.color.matches('^#[0-9a-fA-F]{3,8}$')
+        && isOptionalBoundedString(data, 'client', 80)
+        && data.billable is bool
+        && (!('hourlyRate' in data) || (data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 10000))
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPerson(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'email', 'role', 'color', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isOptionalBoundedString(data, 'email', 120)
+        && isOptionalBoundedString(data, 'role', 80)
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20 && data.color.matches('^#[0-9a-fA-F]{3,8}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'status', 'priority', 'totalTrackedSeconds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'notes', 'status', 'priority', 'projectId', 'assigneeId',
+          'dueDate', 'estimatedMinutes', 'totalTrackedSeconds',
+          'calendarEventId', 'calendarId', 'scheduledStart', 'scheduledEnd',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isOptionalBoundedString(data, 'notes', 2000)
+        && data.status is string && data.status in ['todo', 'in_progress', 'done']
+        && data.priority is string && data.priority in ['low', 'medium', 'high', 'urgent']
+        && isOptionalBoundedString(data, 'projectId', 128)
+        && isOptionalBoundedString(data, 'assigneeId', 128)
+        && isOptionalBoundedString(data, 'dueDate', 32)
+        && (!('estimatedMinutes' in data) || (data.estimatedMinutes is number && data.estimatedMinutes >= 0 && data.estimatedMinutes <= 1440))
+        && data.totalTrackedSeconds is number && data.totalTrackedSeconds >= 0 && data.totalTrackedSeconds <= 10000000
+        && isOptionalBoundedString(data, 'calendarEventId', 256)
+        && isOptionalBoundedString(data, 'calendarId', 256)
+        && isOptionalBoundedString(data, 'scheduledStart', 64)
+        && isOptionalBoundedString(data, 'scheduledEnd', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimeEntry(data) {
+      return data.keys().hasAll(['ownerId', 'description', 'startTime', 'endTime', 'durationSeconds', 'billable', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'description', 'projectId', 'taskId', 'assigneeId',
+          'startTime', 'endTime', 'durationSeconds', 'billable',
+          'calendarEventId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 200
+        && isOptionalBoundedString(data, 'projectId', 128)
+        && isOptionalBoundedString(data, 'taskId', 128)
+        && isOptionalBoundedString(data, 'assigneeId', 128)
+        && data.startTime is string && data.startTime.size() >= 1 && data.startTime.size() <= 64
+        && data.endTime is string && data.endTime.size() >= 1 && data.endTime.size() <= 64
+        && data.durationSeconds is number && data.durationSeconds >= 1 && data.durationSeconds <= 86400
+        && data.billable is bool
+        && isOptionalBoundedString(data, 'calendarEventId', 256)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActiveTimer(data) {
+      return data.keys().hasAll(['ownerId', 'description', 'startedAt', 'startedAtMs', 'billable', 'mode', 'targetMinutes', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'description', 'projectId', 'taskId', 'assigneeId',
+          'startedAt', 'startedAtMs', 'billable', 'mode', 'targetMinutes', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 200
+        && isOptionalBoundedString(data, 'projectId', 128)
+        && isOptionalBoundedString(data, 'taskId', 128)
+        && isOptionalBoundedString(data, 'assigneeId', 128)
+        && data.startedAt is string && data.startedAt.size() >= 1 && data.startedAt.size() <= 64
+        && data.startedAtMs is number && data.startedAtMs > 0
+        && data.billable is bool
+        && data.mode is string && data.mode in ['stopwatch', 'pomodoro', 'countdown']
+        && data.targetMinutes is number && data.targetMinutes >= 0 && data.targetMinutes <= 240
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'dailyGoalHours', 'workdayStartHour', 'workdayEndHour',
+          'pomodoroMinutes', 'shortBreakMinutes', 'defaultCalendarId', 'theme', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dailyGoalHours', 'workdayStartHour', 'workdayEndHour',
+          'pomodoroMinutes', 'shortBreakMinutes', 'defaultCalendarId', 'theme', 'backgroundColor',
+          'workspaceName', 'fontPreset', 'textColor', 'backdropTextColor', 'neonEnabled',
+          'wallpaperEnabled', 'rainEnabled', 'wallpaperOpacity', 'surfaceOpacity', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.dailyGoalHours is number && data.dailyGoalHours >= 1 && data.dailyGoalHours <= 24
+        && data.workdayStartHour is number && data.workdayStartHour >= 0 && data.workdayStartHour <= 23
+        && data.workdayEndHour is number && data.workdayEndHour >= 1 && data.workdayEndHour <= 24
+        && data.workdayEndHour > data.workdayStartHour
+        && data.pomodoroMinutes is number && data.pomodoroMinutes >= 5 && data.pomodoroMinutes <= 120
+        && data.shortBreakMinutes is number && data.shortBreakMinutes >= 1 && data.shortBreakMinutes <= 60
+        && data.defaultCalendarId is string && data.defaultCalendarId.size() >= 1 && data.defaultCalendarId.size() <= 256
+        && data.theme is string && data.theme in ['light', 'dark']
+        && (!('backgroundColor' in data) || (data.backgroundColor is string && data.backgroundColor.size() >= 4 && data.backgroundColor.size() <= 20 && (data.backgroundColor == 'default' || data.backgroundColor.matches('^#[0-9a-fA-F]{3,8}$'))))
+        && (!('workspaceName' in data) || (data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 60))
+        && (!('fontPreset' in data) || (data.fontPreset is string && data.fontPreset in ['jakarta', 'outfit', 'bricolage', 'serif', 'orbitron', 'mono', 'manrope', 'jp']))
+        && (!('textColor' in data) || (data.textColor is string && data.textColor.size() >= 4 && data.textColor.size() <= 20 && (data.textColor == 'default' || data.textColor.matches('^#[0-9a-fA-F]{3,8}$'))))
+        && (!('backdropTextColor' in data) || (data.backdropTextColor is string && data.backdropTextColor.size() >= 4 && data.backdropTextColor.size() <= 20 && (data.backdropTextColor == 'default' || data.backdropTextColor.matches('^#[0-9a-fA-F]{3,8}$'))))
+        && (!('neonEnabled' in data) || data.neonEnabled is bool)
+        && (!('wallpaperEnabled' in data) || data.wallpaperEnabled is bool)
+        && (!('rainEnabled' in data) || data.rainEnabled is bool)
+        && (!('wallpaperOpacity' in data) || (data.wallpaperOpacity is number && data.wallpaperOpacity >= 0 && data.wallpaperOpacity <= 100))
+        && (!('surfaceOpacity' in data) || (data.surfaceOpacity is number && data.surfaceOpacity >= 20 && data.surfaceOpacity <= 100))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeLink(data) {
+      return data.keys().hasAll([
+          'employeeUid', 'workspaceOwnerId', 'displayName', 'username',
+          'authAlias', 'role', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'employeeUid', 'workspaceOwnerId', 'displayName', 'username',
+          'authAlias', 'contactEmail', 'role', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.employeeUid is string && isValidId(data.employeeUid)
+        && data.workspaceOwnerId is string && isValidId(data.workspaceOwnerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40 && data.username.matches('^[a-z0-9_\\-]+$')
+        && data.authAlias is string && data.authAlias.size() >= 3 && data.authAlias.size() <= 120
+        && isOptionalBoundedString(data, 'contactEmail', 120)
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 80
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffAlias(data) {
+      return data.keys().hasAll(['ownerId', 'authAlias', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'authAlias', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.authAlias is string && data.authAlias.size() >= 10 && data.authAlias.size() <= 120 && data.authAlias.matches('^[a-z0-9._\\-]+@staff\\.cadence\\.internal$')
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && canAccessWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canAccessWorkspace(existing().ownerId);
+      allow create: if isValidId(projectId)
+        && isValidProject(incoming())
+        && canWriteWorkspace(incoming().ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isValidProject(incoming())
+        && canWriteWorkspace(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'client', 'billable', 'hourlyRate', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'updatedAt'])
+        );
+      allow delete: if isValidId(projectId) && canWriteWorkspace(existing().ownerId);
+    }
+
+    match /people/{personId} {
+      allow get: if isValidId(personId) && canAccessWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canAccessWorkspace(existing().ownerId);
+      allow create: if isValidId(personId)
+        && isValidPerson(incoming())
+        && canWriteWorkspace(incoming().ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(personId)
+        && isValidPerson(incoming())
+        && canWriteWorkspace(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'color', 'updatedAt']);
+      allow delete: if isValidId(personId) && canWriteWorkspace(existing().ownerId);
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && canAccessWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canAccessWorkspace(existing().ownerId);
+      allow create: if isValidId(taskId)
+        && isValidTask(incoming())
+        && canWriteWorkspace(incoming().ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('projectId' in incoming()) || ownsProjectIfPresent(incoming().projectId, incoming().ownerId))
+        && (!('assigneeId' in incoming()) || ownsPersonIfPresent(incoming().assigneeId, incoming().ownerId));
+      allow update: if isValidId(taskId)
+        && isValidTask(incoming())
+        && canWriteWorkspace(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (!('projectId' in incoming()) || ownsProjectIfPresent(incoming().projectId, incoming().ownerId))
+        && (!('assigneeId' in incoming()) || ownsPersonIfPresent(incoming().assigneeId, incoming().ownerId))
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'status', 'priority', 'projectId', 'assigneeId', 'dueDate', 'estimatedMinutes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['priority', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['assigneeId', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalTrackedSeconds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['calendarEventId', 'calendarId', 'scheduledStart', 'scheduledEnd', 'dueDate', 'updatedAt'])
+        );
+      allow delete: if isValidId(taskId) && canWriteWorkspace(existing().ownerId);
+    }
+
+    match /timeEntries/{entryId} {
+      allow get: if isValidId(entryId) && canAccessWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canAccessWorkspace(existing().ownerId);
+      allow create: if isValidId(entryId)
+        && isValidTimeEntry(incoming())
+        && canWriteWorkspace(incoming().ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('projectId' in incoming()) || ownsProjectIfPresent(incoming().projectId, incoming().ownerId))
+        && (!('taskId' in incoming()) || ownsTaskIfPresent(incoming().taskId, incoming().ownerId))
+        && (!('assigneeId' in incoming()) || ownsPersonIfPresent(incoming().assigneeId, incoming().ownerId));
+      allow update: if isValidId(entryId)
+        && isValidTimeEntry(incoming())
+        && canWriteWorkspace(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (!('projectId' in incoming()) || ownsProjectIfPresent(incoming().projectId, incoming().ownerId))
+        && (!('taskId' in incoming()) || ownsTaskIfPresent(incoming().taskId, incoming().ownerId))
+        && (!('assigneeId' in incoming()) || ownsPersonIfPresent(incoming().assigneeId, incoming().ownerId))
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'projectId', 'taskId', 'assigneeId', 'startTime', 'endTime', 'durationSeconds', 'billable', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['calendarEventId', 'updatedAt'])
+        );
+      allow delete: if isValidId(entryId) && canWriteWorkspace(existing().ownerId);
+    }
+
+    match /activeTimers/{userId} {
+      allow get: if isValidId(userId) && canAccessWorkspace(userId);
+      allow create: if isValidId(userId)
+        && isValidActiveTimer(incoming())
+        && canWriteWorkspace(userId)
+        && incoming().ownerId == userId
+        && incoming().updatedAt == request.time
+        && (!('projectId' in incoming()) || ownsProjectIfPresent(incoming().projectId, userId))
+        && (!('taskId' in incoming()) || ownsTaskIfPresent(incoming().taskId, userId))
+        && (!('assigneeId' in incoming()) || ownsPersonIfPresent(incoming().assigneeId, userId));
+      allow update: if isValidId(userId)
+        && isValidActiveTimer(incoming())
+        && canWriteWorkspace(userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (!('projectId' in incoming()) || ownsProjectIfPresent(incoming().projectId, userId))
+        && (!('taskId' in incoming()) || ownsTaskIfPresent(incoming().taskId, userId))
+        && (!('assigneeId' in incoming()) || ownsPersonIfPresent(incoming().assigneeId, userId))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'projectId', 'taskId', 'assigneeId', 'billable', 'mode', 'targetMinutes', 'updatedAt']);
+      allow delete: if isValidId(userId) && canWriteWorkspace(userId);
+    }
+
+    match /users/{userId}/private/settings {
+      allow get: if isValidId(userId) && canAccessWorkspace(userId);
+      allow create: if isValidId(userId)
+        && isValidUserSettings(incoming())
+        && canWriteWorkspace(userId)
+        && incoming().ownerId == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserSettings(incoming())
+        && canWriteWorkspace(userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dailyGoalHours', 'workdayStartHour', 'workdayEndHour',
+          'pomodoroMinutes', 'shortBreakMinutes', 'defaultCalendarId', 'theme', 'backgroundColor',
+          'workspaceName', 'fontPreset', 'textColor', 'backdropTextColor', 'neonEnabled',
+          'wallpaperEnabled', 'rainEnabled', 'wallpaperOpacity', 'surfaceOpacity', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    match /employeeLinks/{employeeUid} {
+      allow get: if isValidId(employeeUid)
+        && isSignedIn()
+        && (request.auth.uid == employeeUid || (resource != null && isBootstrappedOwner() && existing().workspaceOwnerId == request.auth.uid));
+      allow list: if isBootstrappedOwner() && existing().workspaceOwnerId == request.auth.uid;
+      allow create: if isBootstrappedOwner()
+        && isValidId(employeeUid)
+        && isValidEmployeeLink(incoming())
+        && incoming().employeeUid == employeeUid
+        && incoming().workspaceOwnerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isBootstrappedOwner()
+        && isValidId(employeeUid)
+        && existing().workspaceOwnerId == request.auth.uid
+        && isValidEmployeeLink(incoming())
+        && incoming().employeeUid == existing().employeeUid
+        && incoming().workspaceOwnerId == existing().workspaceOwnerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'contactEmail', 'updatedAt']);
+      allow delete: if isBootstrappedOwner()
+        && isValidId(employeeUid)
+        && existing().workspaceOwnerId == request.auth.uid;
+    }
+
+    match /staffAliases/{aliasKey} {
+      allow list: if false;
+      allow get: if isValidId(aliasKey);
+      allow create: if isBootstrappedOwner()
+        && isValidId(aliasKey)
+        && isValidStaffAlias(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isBootstrappedOwner()
+        && isValidId(aliasKey)
+        && existing().ownerId == request.auth.uid
+        && isValidStaffAlias(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['authEmail', 'updatedAt']);
+      allow delete: if isBootstrappedOwner()
+        && isValidId(aliasKey)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

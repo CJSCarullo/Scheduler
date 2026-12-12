@@ -1,0 +1,577 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A workspace project or category used to organize tasks and track billable or non-billable time.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this project.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the project.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color code for visual identification.",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{3,8}$"
+        },
+        "client": {
+          "type": "string",
+          "description": "Optional client or department name.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "billable": {
+          "type": "boolean",
+          "description": "Whether time logged under this project defaults to billable."
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Optional hourly rate in user currency."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the project is archived."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "color", "billable", "archived", "createdAt", "updatedAt"]
+    },
+    "Person": {
+      "title": "Person",
+      "description": "A collaborator or contact that can be assigned to tasks, time entries, and invited to Google Calendar events.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who created this person.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the person.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional email address for Google Calendar invitations.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Optional role or title.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex avatar badge color.",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{3,8}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "An actionable task with priority, status, optional project and person assignment, time estimate, and optional Google Calendar link.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this task.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Task headline.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "description": "Additional details or acceptance criteria.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "in_progress", "done"],
+          "description": "Current workflow status."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "urgent"],
+          "description": "Task priority level."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional parent project document ID, or empty string if unassigned.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "assigneeId": {
+          "type": "string",
+          "description": "Optional assigned person document ID, or empty string.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional due date in YYYY-MM-DD format.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "estimatedMinutes": {
+          "type": "number",
+          "description": "Estimated effort in minutes."
+        },
+        "totalTrackedSeconds": {
+          "type": "number",
+          "description": "Accumulated tracked seconds for this task."
+        },
+        "calendarEventId": {
+          "type": "string",
+          "description": "Linked Google Calendar event ID.",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "calendarId": {
+          "type": "string",
+          "description": "Linked Google Calendar ID.",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "scheduledStart": {
+          "type": "string",
+          "description": "ISO start timestamp for scheduled time block.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "scheduledEnd": {
+          "type": "string",
+          "description": "ISO end timestamp for scheduled time block.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "status", "priority", "totalTrackedSeconds", "createdAt", "updatedAt"]
+    },
+    "TimeEntry": {
+      "title": "TimeEntry",
+      "description": "A completed time tracking session tied to a task, project, and/or person.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who logged this time entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Summary of work performed.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional project ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Optional task ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "assigneeId": {
+          "type": "string",
+          "description": "Optional assigned person ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "startTime": {
+          "type": "string",
+          "description": "ISO start timestamp.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "endTime": {
+          "type": "string",
+          "description": "ISO end timestamp.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Total duration in seconds (1 to 86400)."
+        },
+        "billable": {
+          "type": "boolean",
+          "description": "Whether this entry is billable."
+        },
+        "calendarEventId": {
+          "type": "string",
+          "description": "Optional Google Calendar event ID if synced.",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "description", "startTime", "endTime", "durationSeconds", "billable", "createdAt", "updatedAt"]
+    },
+    "ActiveTimer": {
+      "title": "ActiveTimer",
+      "description": "Single currently running timer session for a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user running the timer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "description": "What the user is currently working on.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional project ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Optional task ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "assigneeId": {
+          "type": "string",
+          "description": "Optional assigned person ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "startedAt": {
+          "type": "string",
+          "description": "ISO start timestamp.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "startedAtMs": {
+          "type": "number",
+          "description": "Unix epoch milliseconds when the timer started."
+        },
+        "billable": {
+          "type": "boolean",
+          "description": "Whether the active session is billable."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["stopwatch", "pomodoro", "countdown"],
+          "description": "Timer mode."
+        },
+        "targetMinutes": {
+          "type": "number",
+          "description": "Target focus minutes (0 for stopwatch)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "description", "startedAt", "startedAtMs", "billable", "mode", "targetMinutes", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Private user productivity, appearance, and calendar preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dailyGoalHours": {
+          "type": "number",
+          "description": "Target focused hours per day."
+        },
+        "workdayStartHour": {
+          "type": "number",
+          "description": "Start hour of workday (0-23)."
+        },
+        "workdayEndHour": {
+          "type": "number",
+          "description": "End hour of workday (1-24)."
+        },
+        "pomodoroMinutes": {
+          "type": "number",
+          "description": "Default focus sprint length in minutes."
+        },
+        "shortBreakMinutes": {
+          "type": "number",
+          "description": "Default break length in minutes."
+        },
+        "defaultCalendarId": {
+          "type": "string",
+          "description": "Preferred Google Calendar ID.",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "UI color theme preference."
+        },
+        "backgroundColor": {
+          "type": "string",
+          "description": "Custom workspace canvas background hex color or 'default'.",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "workspaceName": {
+          "type": "string",
+          "description": "Editable workspace display title.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fontPreset": {
+          "type": "string",
+          "enum": ["jakarta", "outfit", "bricolage", "serif", "orbitron", "mono", "manrope", "jp"],
+          "description": "Selected workspace typography preset."
+        },
+        "textColor": {
+          "type": "string",
+          "description": "Custom text/accent hex color or 'default'.",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "backdropTextColor": {
+          "type": "string",
+          "description": "Custom hex color or 'default' for the Japanese digital-rain backdrop characters.",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "neonEnabled": {
+          "type": "boolean",
+          "description": "Whether neon text and glow effects are active."
+        },
+        "wallpaperEnabled": {
+          "type": "boolean",
+          "description": "Whether the live rainy city wallpaper is shown."
+        },
+        "rainEnabled": {
+          "type": "boolean",
+          "description": "Whether animated rain streaks and ripples are active on the wallpaper."
+        },
+        "wallpaperOpacity": {
+          "type": "number",
+          "description": "Live wallpaper opacity percentage (0-100)."
+        },
+        "surfaceOpacity": {
+          "type": "number",
+          "description": "UI panel transparency/opacity percentage (20-100)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "dailyGoalHours", "workdayStartHour", "workdayEndHour", "pomodoroMinutes", "shortBreakMinutes", "defaultCalendarId", "theme", "updatedAt"]
+    },
+    "EmployeeLink": {
+      "title": "EmployeeLink",
+      "description": "Owner-created employee membership linking an employee Firebase Auth UID to a shared workspace owner.",
+      "type": "object",
+      "properties": {
+        "employeeUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the employee account.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceOwnerId": {
+          "type": "string",
+          "description": "UID of the workspace owner who created and controls this employee login.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the employee.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "description": "Normalized workspace login username.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "authAlias": {
+          "type": "string",
+          "description": "Synthetic internal email or login identifier used with Firebase Email/Password auth.",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "Optional employee contact email (private to owner and employee).",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Employee role or title.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the employee account is currently allowed to sign in and edit."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["employeeUid", "workspaceOwnerId", "displayName", "username", "authAlias", "role", "active", "createdAt", "updatedAt"]
+    },
+    "StaffAlias": {
+      "title": "StaffAlias",
+      "description": "Non-PII username-to-synthetic-login-alias lookup document created by workspace owners.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authAlias": {
+          "type": "string",
+          "description": "Synthetic non-PII login identifier ending in @staff.cadence.internal.",
+          "minLength": 10,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9._\\-]+@staff\\.cadence\\.internal$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "authAlias", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Workspace projects accessible to owner and active employees."
+    },
+    "/people/{personId}": {
+      "schema": { "$ref": "#/entities/Person" },
+      "description": "Workspace contacts and collaborators for task assignment and calendar invites."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Workspace tasks with priorities, estimates, and optional Google Calendar scheduling."
+    },
+    "/timeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TimeEntry" },
+      "description": "Workspace completed time tracking logs."
+    },
+    "/activeTimers/{userId}": {
+      "schema": { "$ref": "#/entities/ActiveTimer" },
+      "description": "Single active running timer document keyed by workspace ownerId."
+    },
+    "/users/{userId}/private/settings": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Workspace productivity, appearance, and calendar preferences."
+    },
+    "/employeeLinks/{employeeUid}": {
+      "schema": { "$ref": "#/entities/EmployeeLink" },
+      "description": "Owner-created employee memberships linking employee UIDs to a workspace owner."
+    },
+    "/staffAliases/{aliasKey}": {
+      "schema": { "$ref": "#/entities/StaffAlias" },
+      "description": "Non-PII username lookup for owner-created employee password logins."
+    }
+  }
+}

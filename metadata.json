@@ -1,0 +1,8 @@
+{
+  "name": "Cadence",
+  "description": "Unified productivity, task management, time tracking, and Google Calendar workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
