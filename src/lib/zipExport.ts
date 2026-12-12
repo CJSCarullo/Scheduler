@@ -46,13 +46,12 @@ export function createZipBlob(entries: ZipEntryInput[]): Blob {
     const crc = crc32(dataBytes);
     const size = dataBytes.length;
 
-    // Local file header (30 bytes + filename)
     const local = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(local.buffer);
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-    lv.setUint16(8, 0, true); // Store (uncompressed)
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, dosTime, true);
     lv.setUint16(12, dosDate, true);
     lv.setUint32(14, crc, true);
@@ -64,7 +63,6 @@ export function createZipBlob(entries: ZipEntryInput[]): Blob {
 
     localParts.push(local, dataBytes);
 
-    // Central directory header (46 bytes + filename)
     const central = new Uint8Array(46 + nameBytes.length);
     const cv = new DataView(central.buffer);
     cv.setUint32(0, 0x02014b50, true);

@@ -9,6 +9,7 @@ import {
   FileCode2,
   FolderGit2,
   Loader2,
+  Lock,
   Search,
 } from 'lucide-react';
 import { createZipBlob, type ZipEntryInput } from '../lib/zipExport';
@@ -74,7 +75,6 @@ const CODE_FILES: CodeFileEntry[] = [
   { id: 'index-css', label: 'index.css', path: 'src/index.css', content: indexCssCode },
   { id: 'types', label: 'workspace.ts', path: 'src/types/workspace.ts', content: workspaceTypesCode },
 
-  // Components
   { id: 'access-modal', label: 'AccessModeModal.tsx', path: 'src/components/AccessModeModal.tsx', content: accessModeModalCode },
   { id: 'auth-gate', label: 'AuthGate.tsx', path: 'src/components/AuthGate.tsx', content: authGateCode },
   { id: 'background-picker', label: 'BackgroundPicker.tsx', path: 'src/components/BackgroundPicker.tsx', content: backgroundPickerCode },
@@ -93,7 +93,6 @@ const CODE_FILES: CodeFileEntry[] = [
   { id: 'today', label: 'TodayView.tsx', path: 'src/components/TodayView.tsx', content: todayViewCode },
   { id: 'modals', label: 'WorkspaceModals.tsx', path: 'src/components/WorkspaceModals.tsx', content: workspaceModalsCode },
 
-  // Lib
   { id: 'appearance', label: 'appearance.ts', path: 'src/lib/appearance.ts', content: appearanceLibCode },
   { id: 'firebase', label: 'firebase.ts', path: 'src/lib/firebase.ts', content: firebaseLibCode },
   { id: 'firestore-service', label: 'firestoreService.ts', path: 'src/lib/firestoreService.ts', content: firestoreServiceCode },
@@ -103,7 +102,6 @@ const CODE_FILES: CodeFileEntry[] = [
   { id: 'workspace-context', label: 'workspaceContext.tsx', path: 'src/lib/workspaceContext.tsx', content: workspaceContextCode },
   { id: 'zip-export', label: 'zipExport.ts', path: 'src/lib/zipExport.ts', content: zipExportCode },
 
-  // Root & Config
   { id: 'package-json', label: 'package.json', path: 'package.json', content: packageJsonCode },
   { id: 'index-html', label: 'index.html', path: 'index.html', content: indexHtmlCode },
   { id: 'vite-config', label: 'vite.config.ts', path: 'vite.config.ts', content: viteConfigCode },
@@ -124,7 +122,7 @@ Productivity, PHT clock, live timer, Google Calendar sync, and Firebase-backed t
 ## Local Development
 
 \`\`\`bash
-npm install
+npm install --legacy-peer-deps
 npm run dev
 \`\`\`
 
@@ -135,13 +133,6 @@ npm run build
 \`\`\`
 
 The production bundle is output to \`dist/\`.
-
-## Hosting & Firebase Setup
-
-When deploying to GitHub Pages, Vercel, Netlify, or Firebase Hosting:
-1. Open Firebase Console -> Authentication -> Settings -> Authorized domains and add your new domain (e.g. \`yourname.github.io\` or \`your-app.vercel.app\`).
-2. Under Authentication -> Sign-in method, ensure **Google** and **Email/Password** are enabled.
-3. If using Google Calendar sync on your new domain, add the new domain to **Authorized JavaScript origins** in Google Cloud Console -> APIs & Services -> Credentials.
 `;
 
 interface CodeTabViewProps {
@@ -152,7 +143,7 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
   const [selectedId, setSelectedId] = useState<string>(CODE_FILES[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isZipping, setIsZipping] = useState(false);
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(false);
   const [query, setQuery] = useState('');
 
   const filteredFiles = useMemo(() => {
@@ -197,7 +188,6 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
         })),
       ];
 
-      // Include the Japanese matrix/bokeh background asset
       try {
         const assetUrl = `${import.meta.env.BASE_URL}assets/aistudio/image_af7d5031.png`;
         const res = await fetch(assetUrl);
@@ -209,7 +199,7 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
           });
         }
       } catch {
-        // Proceed without binary asset if offline/unavailable
+        // Proceed without binary asset if unavailable
       }
 
       const blob = createZipBlob(entries);
@@ -236,11 +226,15 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
           <div className="flex items-center gap-2">
             <Code2 className="w-5 h-5 text-blue-600 dark:text-[#39ff14]" />
             <h2 className="text-lg font-semibold font-display text-slate-900 dark:text-slate-100 cadence-neon-text">
-              App Source Code & GitHub Export
+              Owner Source Code &amp; Export
             </h2>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-emerald-500/15 text-emerald-600 dark:text-[#39ff14] border border-emerald-500/30">
+              <Lock className="w-2.5 h-2.5" />
+              Owner Only
+            </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Download the complete portable project ZIP (all {CODE_FILES.length} source/config files + backdrop asset) or copy individual files.
+            Visible only when signed in as the workspace owner. Visitors and employees cannot see or open this tab.
           </p>
         </div>
 
@@ -306,7 +300,7 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
         </div>
       </div>
 
-      {/* GitHub & Firebase Step-by-Step Guide */}
+      {/* Collapsible GitHub & Firebase Guide */}
       <div className="cadence-surface border border-slate-200/80 dark:border-slate-700/80 rounded-xl overflow-hidden">
         <button
           type="button"
@@ -315,7 +309,7 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
         >
           <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
             <FolderGit2 className="w-4 h-4 text-blue-600 dark:text-[#39ff14]" />
-            GitHub & Firebase Deployment Guide (Step-by-Step)
+            GitHub &amp; Vercel Deployment Reminder
           </span>
           {showGuide ? (
             <ChevronUp className="w-4 h-4 text-slate-500" />
@@ -325,85 +319,18 @@ export function CodeTabView({ onNotify }: CodeTabViewProps) {
         </button>
 
         {showGuide && (
-          <div className="px-5 pb-4 pt-1 border-t border-slate-200/70 dark:border-slate-800/80 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-300">
-            <div className="space-y-2">
-              <p className="font-semibold text-slate-900 dark:text-slate-100">
-                1. Push this project to GitHub
-              </p>
-              <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
-                <li>
-                  Click <strong>Download Project ZIP</strong> above and unzip{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    cadence-workspace.zip
-                  </code>{' '}
-                  into a folder on your computer.
-                </li>
-                <li>
-                  Go to <strong>github.com/new</strong>, create a new repository (e.g.{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    cadence-workspace
-                  </code>
-                  ), and leave it empty.
-                </li>
-                <li>
-                  Upload the unzipped files via <strong>uploading an existing file</strong> on GitHub, or run in that folder:
-                </li>
-              </ol>
-              <pre className="p-2.5 rounded-lg bg-slate-950 text-slate-100 font-mono text-[11px] overflow-x-auto">
-{`git init
-git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/cadence-workspace.git
-git push -u origin main`}
-              </pre>
-            </div>
-
-            <div className="space-y-2">
-              <p className="font-semibold text-slate-900 dark:text-slate-100">
-                2. Host & Authorize your new domain in Firebase
-              </p>
-              <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
-                <li>
-                  Connect your GitHub repo to Vercel, Netlify, or GitHub Pages (build command:{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    npm run build
-                  </code>
-                  , output directory:{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    dist
-                  </code>
-                  ).
-                </li>
-                <li>
-                  Open <strong>Firebase Console</strong> for project{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    gen-lang-client-0589660062
-                  </code>
-                  .
-                </li>
-                <li>
-                  Go to <strong>Authentication → Settings → Authorized domains</strong> and add your live domain (for example{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    yourname.github.io
-                  </code>{' '}
-                  or{' '}
-                  <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">
-                    your-app.vercel.app
-                  </code>
-                  ).
-                </li>
-                <li>
-                  In <strong>Authentication → Sign-in method</strong>, verify both <strong>Google</strong> and <strong>Email/Password</strong> are enabled so owner and employee logins work.
-                </li>
-              </ol>
-            </div>
+          <div className="px-5 pb-4 pt-1 border-t border-slate-200/70 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+            <p>
+              Unzip <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">cadence-workspace.zip</code> and upload the extracted files &amp; folders (<code className="font-mono text-[11px]">src</code>, <code className="font-mono text-[11px]">public</code>, <code className="font-mono text-[11px]">package.json</code>, etc.) to your GitHub repo.
+            </p>
+            <p>
+              In Vercel, use Vite preset with Install Command <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">npm install --legacy-peer-deps</code>, and add your live domain in Firebase Console → Authentication → Settings → Authorized domains.
+            </p>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* File List */}
         <div className="lg:col-span-4 xl:col-span-3 cadence-surface border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-2 space-y-1.5">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -461,7 +388,6 @@ git push -u origin main`}
           </div>
         </div>
 
-        {/* Code Viewer */}
         <div className="lg:col-span-8 xl:col-span-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-950 text-slate-100 overflow-hidden shadow-sm">
           <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-3">
             <span className="text-xs font-mono text-slate-300 truncate">{activeFile.path}</span>

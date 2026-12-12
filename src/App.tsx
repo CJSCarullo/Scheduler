@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Calendar,
@@ -21,8 +21,11 @@ import { AccessModeModal } from './components/AccessModeModal';
 import { AuthGate } from './components/AuthGate';
 import { type AppearanceState, BackgroundPicker } from './components/BackgroundPicker';
 import { CalendarView } from './components/CalendarView';
-import { CodeTabView } from './components/CodeTabView';
 import { ConfirmDialog } from './components/ConfirmDialog';
+
+const CodeTabView = lazy(() =>
+  import('./components/CodeTabView').then((m) => ({ default: m.CodeTabView }))
+);
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LivePhtClock } from './components/LivePhtClock';
 import { LiveTimerBar } from './components/LiveTimerBar';
@@ -266,6 +269,17 @@ function WorkspaceApp() {
   const uid = workspaceOwnerId;
   const isEmployee = Boolean(user && employeeLink);
   const isVisitor = visitorMode || !user;
+  const isOwner = Boolean(!isVisitor && !isEmployee && isOwnerUser(user));
+  const visibleNavItems = useMemo(
+    () => (isOwner ? NAV_ITEMS : NAV_ITEMS.filter((item) => item.id !== 'code')),
+    [isOwner]
+  );
+
+  useEffect(() => {
+    if (!isOwner && activeTab === 'code') {
+      setActiveTab('today');
+    }
+  }, [isOwner, activeTab]);
 
   // Firestore real-time workspace listeners when logged in (shared for Owner and Active Employees)
   useEffect(() => {
@@ -918,7 +932,7 @@ function WorkspaceApp() {
   const effectiveTimeEntries = isVisitor ? visitorData.timeEntries : timeEntries;
   const effectiveActiveTimer = isVisitor ? visitorData.activeTimer : activeTimer;
   const effectiveSettings = isVisitor ? visitorData.settings : settings;
-  const activeNavLabel = NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Today';
+  const activeNavLabel = visibleNavItems.find((n) => n.id === activeTab)?.label || 'Today';
   const displayWorkspaceTitle = isVisitor ? 'Cadence Studio' : workspaceName;
   const signedInDisplayName = user
     ? employeeLink?.displayName || user.displayName || user.email || 'Workspace User'
@@ -979,7 +993,7 @@ function WorkspaceApp() {
           </div>
 
           <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Workspace navigation">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
@@ -1126,7 +1140,7 @@ function WorkspaceApp() {
                 <LivePhtClock />
               </div>
               <nav className="flex-1 p-3 space-y-1">
-                {NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   return (
@@ -1231,7 +1245,7 @@ function WorkspaceApp() {
 
             {/* Wide desktop horizontal links (hidden below xl to guarantee zero overlap with PHT clock & buttons) */}
             <nav className="hidden xl:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300 min-w-0">
-              {NAV_ITEMS.map((item) => (
+              {visibleNavItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -1318,7 +1332,7 @@ function WorkspaceApp() {
             aria-label="Tablet and mobile navigation"
             className="lg:hidden cadence-surface border-b border-slate-200/70 dark:border-slate-700/70 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto"
           >
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
@@ -1520,7 +1534,17 @@ function WorkspaceApp() {
               />
             )}
 
-            {activeTab === 'code' && <CodeTabView onNotify={notify} />}
+            {activeTab === 'code' && isOwner && (
+              <Suspense
+                fallback={
+                  <div className="cadence-surface border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Loading owner source viewer...
+                  </div>
+                }
+              >
+                <CodeTabView onNotify={notify} />
+              </Suspense>
+            )}
           </main>
         </div>
 
